@@ -1,0 +1,9 @@
+# Weekly pipeline (python -m pipeline)
+requests>=2.31
+beautifulsoup4>=4.12
+pdfplumber>=0.11
+
+# Manual PSC source only (python -m pipeline psc): reads the Statistical Abstract spreadsheets
+pandas>=2.0
+openpyxl>=3.1
+xlrd>=2.0

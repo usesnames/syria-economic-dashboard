@@ -1,13 +1,21 @@
-# PDF bulletins (too large for GitHub Pages, only needed locally)
-data/scpr_bulletins_cpi/
+# Local caches (SCPR PDFs are restored in CI by actions/cache)
+.cache/
 
-# macOS
+# Raw source files processed locally (e.g. PSC Statistical Abstract): only derived data/*.json is committed
+data/raw/
+
+# Local World Bank DataBank exports
+*_Data.csv
+*_Series - Metadata.csv
+
+# OS / editors
 .DS_Store
+.vscode/
 
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Jupyter
 .ipynb_checkpoints/
-d1296a4a-*
