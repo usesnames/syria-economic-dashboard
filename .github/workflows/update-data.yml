@@ -1,4 +1,4 @@
-name: Update SCPR Data
+name: Update data
 
 on:
   schedule:
@@ -9,43 +9,63 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
 jobs:
   update-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
 
-      - name: Cache downloaded PDFs
+      # Downloaded SCPR bulletin PDFs and the WFP price file. A new key each run
+      # saves the updated cache; restore-keys picks up the most recent one.
+      - name: Restore download cache
         uses: actions/cache@v4
         with:
-          path: data/scpr_bulletins_cpi
-          key: scpr-pdfs-${{ hashFiles('data/cpi_data.json') }}
+          path: .cache
+          key: pipeline-cache-${{ github.run_id }}
           restore-keys: |
-            scpr-pdfs-
+            pipeline-cache-
 
       - name: Install dependencies
-        run: pip install -r scripts/requirements.txt
+        run: pip install -r requirements.txt
 
-      - name: Run update script
-        run: python scripts/update_data.py
+      # The PSC source is manual (local spreadsheets), so it is not run here.
+      # A failing source keeps its previous snapshot; the others are still committed.
+      - name: Run data pipeline
+        id: pipeline
+        continue-on-error: true
+        run: python -m pipeline
 
       - name: Commit & push if data changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/cpi_data.json
+          git add data/*.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "chore: auto-update SCPR data [$(date -u +%Y-%m-%d)]"
+            git commit -m "chore: auto-update data [$(date -u +%Y-%m-%d)]"
+            git pull --rebase origin main
             git push
           fi
+
+      - name: Report failed sources
+        if: steps.pipeline.outcome == 'failure'
+        run: |
+          echo "::error::One or more data sources failed; see the 'Run data pipeline' step log."
+          exit 1
