@@ -6,7 +6,8 @@ import { short, month, monthFull } from "../lib/format.js";
 
 const SRC = { source: "UNHCR", sourceUrl: "https://www.unhcr.org/refugee-statistics/" };
 const ODP = { source: "UNHCR Syria data portal", sourceUrl: "https://data.unhcr.org/en/country/syr" };
-let D;
+const DTM = { source: "IOM DTM via HDX HAPI", sourceUrl: "https://dtm.iom.int/syrian-arab-republic" };
+let D, I; // UNHCR; IOM displacement tracking (optional)
 
 /** Insert nulls for months missing from a monthly series, so gaps show as gaps. */
 function fillMonths(pairs) {
@@ -28,7 +29,7 @@ export default {
   label: "Refugees",
 
   async mount(root) {
-    D = await loadJSON("unhcr.json");
+    [D, I] = await Promise.all([loadJSON("unhcr.json"), loadJSON("hapi.json").then((h) => h.idps).catch(() => null)]);
     root.innerHTML = `
       ${viewHeader({
         title: "Refugees, displacement and returns",
@@ -44,10 +45,12 @@ export default {
         ${card("hosts", { ...SRC, size: "half" })}
         ${card("pyramid", { ...SRC, size: "half" })}
         ${D.returns_since_2024 ? card("returns-cum", { ...ODP, size: "half" }) + card("returns-gov", { ...ODP, size: "half" }) : ""}
+        ${I ? card("idp-iom", { ...DTM, size: "half" }) + card("idp-gov", { ...DTM, size: "half" }) : ""}
       </div>
       ${about([
         "Refugees include people in refugee-like situations; asylum-seekers are counted separately and added in the host-country chart.",
         D.provisional_year ? `${D.provisional_year} figures are mid-year and provisional (shown faded).` : "",
+        "Internally displaced people: UNHCR's annual figure and IOM's monthly tracking (Displacement Tracking Matrix) use different methods, so their totals differ. IOM's separate tracking of the 2025 As-Sweida displacement is not included.",
         "Annual statistics cover every host country, including Europe. The portal's returns monitoring since December 2024 is updated irregularly; the cumulative series was revised downward in September 2025.",
       ].filter(Boolean))}`;
     this.update();
@@ -127,6 +130,7 @@ export default {
       table: { columns: ["Age", "Men and boys", "Women and girls"], rows: G.age_bands.map((a, i) => [a, G.male[i], G.female[i]]) },
     });
 
+    if (I) this.iom(t);
     if (!R) return;
     const cum = fillMonths(R.cumulative);
     renderCard("returns-cum", {
@@ -146,6 +150,28 @@ export default {
         xaxis: { tickformat: "~s", showgrid: true, gridcolor: t.grid, showline: false, ticks: "" },
         yaxis: { showgrid: false, rangemode: "normal", tickfont: { color: t.ink } } }),
       table: { columns: ["Governorate", "Refugee returns"], rows: R.by_governorate.map((g) => [g[0], g[1]]) },
+    });
+  },
+
+  /** IOM monthly displacement tracking: national trend and latest round by governorate. */
+  iom(t) {
+    renderCard("idp-iom", {
+      title: "Internally displaced people, monthly",
+      subtitle: "Millions · IOM tracking rounds",
+      traces: [line(I.dates, I.national.map((v) => v / 1e6), { color: t.s3, markers: true, hover: "%{y:.2f} million<extra></extra>" })],
+      layout: layout({ height: 280, xaxis: monthAxis(), yaxis: { ticksuffix: "M", rangemode: "tozero" } }),
+      table: { columns: ["Round date", "Internally displaced people"], rows: I.dates.map((d, i) => [d, I.national[i]]) },
+    });
+    const g = I.by_governorate.slice().reverse();
+    renderCard("idp-gov", {
+      title: "Internally displaced people, by governorate",
+      subtitle: `Where they live now · ${monthFull(I.latest)}`,
+      traces: [bars(g.map((r) => r[0]), g.map((r) => r[1]), { horizontal: true, color: t.s3, text: g.map((r) => short(r[1])),
+        hover: "%{y}: %{x:,.0f}<extra></extra>" })],
+      layout: layout({ height: 40 + g.length * 20, hovermode: "closest", bargap: 0.3,
+        xaxis: { tickformat: "~s", showgrid: true, gridcolor: t.grid, showline: false, ticks: "" },
+        yaxis: { showgrid: false, rangemode: "normal", tickfont: { color: t.ink } }, margin: { r: 44 } }),
+      table: { columns: ["Governorate", "Internally displaced people"], rows: I.by_governorate },
     });
   },
 };

@@ -5,10 +5,11 @@ import markets from "./views/markets.js";
 import economy from "./views/economy.js";
 import people from "./views/people.js";
 import refugees from "./views/refugees.js";
+import humanitarian from "./views/humanitarian.js";
 import { handleCardAction, skeleton, errorBox } from "./lib/ui.js";
 import { purge } from "./lib/charts.js";
 
-const VIEWS = [prices, wages, markets, economy, people, refugees];
+const VIEWS = [prices, wages, markets, economy, people, refugees, humanitarian];
 const nav = document.getElementById("nav");
 const root = document.getElementById("view");
 let current = null;

@@ -49,6 +49,9 @@ jobs:
       - name: Run data pipeline
         id: pipeline
         continue-on-error: true
+        env:
+          # base64 of "app-name:email", required by HDX HAPI (repository secret)
+          HDX_HAPI_APP_IDENTIFIER: ${{ secrets.HDX_HAPI_APP_IDENTIFIER }}
         run: python -m pipeline
 
       - name: Commit & push if data changed
