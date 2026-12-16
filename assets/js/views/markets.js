@@ -19,6 +19,7 @@ export default {
 
   async mount(root) {
     [D, P] = await Promise.all([loadJSON("wfp.json"), loadJSON("psc.json")]);
+    if (!root.isConnected) return; // the user switched view while data loaded
     const items = Object.keys(D.items).filter((k) => k !== WAGE);
     root.innerHTML = `
       ${viewHeader({
@@ -50,14 +51,14 @@ export default {
     const at = (k, i) => D.items[k][i];
     const breadPerWage = x.map((_, i) => (at(WAGE, i) && at(BREAD, i) ? at(WAGE, i) / at(BREAD, i) : null));
     const S = P.inflation_study;
-    const fxPsc = S ? S.quarters.map((q, i) => [qDate(q), S.quarterly_fx_old_syp[i] / 100]).filter((p) => p[1]) : [];
+    const fxPsc = S ? S.quarters.map((q, i) => [qDate(q), S.quarterly_fx_old_syp[i] / 100, q]).filter((p) => p[1]) : [];
     const fxLast = fxPsc.at(-1);
 
     document.getElementById("kpis").innerHTML = [
       kpi({ label: "Bread, bakery bundle", value: fixed(at(BREAD, li), 0), unit: " SYP", foot: `${month(D.latest)}; ${pct(change(at(BREAD, ago), at(BREAD, li)), 0)} in a year` }),
       kpi({ label: "Daily wage, unskilled labour", value: fixed(at(WAGE, li), 0), unit: " SYP", foot: `${month(D.latest)}; ${pct(change(at(WAGE, ago), at(WAGE, li)), 0)} in a year` }),
       kpi({ label: "A day's wage buys", value: fixed(breadPerWage[li], 0), unit: " bread bundles", foot: ago >= 0 && breadPerWage[ago] ? `${fixed(breadPerWage[ago], 0)} a year earlier` : "" }),
-      kpi({ label: "US dollar", value: fxLast ? fixed(fxLast[1], 0) : "—", unit: " SYP", foot: fxLast ? `quarterly average, ${S.quarters.at(-1).replace("-", " ")} (PSC)` : "" }),
+      kpi({ label: "US dollar", value: fxLast ? fixed(fxLast[1], 0) : "—", unit: " SYP", foot: fxLast ? `quarterly average, ${fxLast[2].replace("-", " ")} (PSC)` : "" }),
     ].join("");
 
     /* exchange rate, two sources, same unit */
@@ -73,7 +74,7 @@ export default {
       ],
       layout: layout({ height: 340, xaxis: monthAxis(), margin: { r: 150 }, annotations: endLabels([pscFx, wfpFx], 300) }),
       table: { columns: ["Period", "SYP per US$ (new pounds)", "Source"],
-        rows: [...fxPsc.map((p, i) => [S.quarters[i], +p[1].toFixed(2), "PSC"]), ...x.map((d, i) => [d.slice(0, 7), D.exchange_rate[i], "WFP"])] },
+        rows: [...fxPsc.map((p) => [p[2], +p[1].toFixed(2), "PSC"]), ...x.map((d, i) => [d.slice(0, 7), D.exchange_rate[i], "WFP"])] },
     });
 
     renderCard("bread-wage", {

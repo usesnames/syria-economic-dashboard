@@ -30,6 +30,7 @@ export default {
 
   async mount(root) {
     [D, I] = await Promise.all([loadJSON("unhcr.json"), loadJSON("hapi.json").then((h) => h.idps).catch(() => null)]);
+    if (!root.isConnected) return; // the user switched view while data loaded
     root.innerHTML = `
       ${viewHeader({
         title: "Refugees, displacement and returns",

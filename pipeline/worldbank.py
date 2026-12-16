@@ -53,12 +53,16 @@ def fetch_values(session, code: str) -> list[list]:
         obs = {int(d["TIME_PERIOD"]): float(d["OBS_VALUE"]) for d in r.json().get("value", [])
                if all(d.get(k, "_T") == "_T" for k in ("SEX", "AGE", "URBANISATION"))
                and d.get("OBS_VALUE") not in (None, "")}
+        if not obs:
+            raise ValueError("no observations")
     except Exception as e:  # noqa: BLE001
         log.info("  … %s: Data360 failed (%s), trying WDI API", code, e)
         r = session.get(f"{API}/country/{COUNTRY}/indicator/{code}", timeout=60,
                         params={"format": "json", "per_page": 200, "date": f"{FIRST_YEAR}:2100"})
         r.raise_for_status()
         obs = {int(d["date"]): d["value"] for d in r.json()[1] or [] if d["value"] is not None}
+        if not obs:
+            raise ValueError("no observations from either API")
     return [[y, round(v, 4)] for y, v in sorted(obs.items()) if y >= FIRST_YEAR]
 
 

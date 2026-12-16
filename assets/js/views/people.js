@@ -29,6 +29,7 @@ export default {
 
   async mount(root) {
     [W, P] = await Promise.all([loadJSON("worldbank.json"), loadJSON("psc.json")]);
+    if (!root.isConnected) return; // the user switched view while data loaded
     root.innerHTML = `
       ${viewHeader({
         title: "Population, health and work",

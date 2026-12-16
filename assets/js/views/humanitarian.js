@@ -3,7 +3,7 @@
 import { loadJSON } from "../lib/data.js";
 import { layout, monthAxis, yearAxis, line, bars, endLabels, tokens, fade } from "../lib/charts.js";
 import { viewHeader, segmented, bindSegmented, kpi, card, renderCard, about } from "../lib/ui.js";
-import { month, short, usd, int, change, pct } from "../lib/format.js";
+import { month, short, usd, int, change, pct, fixed } from "../lib/format.js";
 
 const HAPI = { source: "HDX HAPI", sourceUrl: "https://data.humdata.org/hapi" };
 const ACLED = { source: "ACLED via HDX HAPI", sourceUrl: "https://acleddata.com/" };
@@ -21,6 +21,7 @@ export default {
 
   async mount(root) {
     D = await loadJSON("hapi.json");
+    if (!root.isConnected) return; // the user switched view while data loaded
     root.innerHTML = `
       ${viewHeader({
         title: "Conflict, needs and aid",
@@ -60,8 +61,9 @@ export default {
     const d12 = change(fPrev, f12);
     const fi = F.years.length - 1;
     const share = (F.funding_usd[fi] / F.requirements_usd[fi]) * 100;
-    const season = R.seasons.at(-1), lastFull = R.seasons.filter((s) => s.complete).at(-1);
-    const dry = R.seasons.filter((s) => s.complete).reduce((a, b) => (b.pct_of_average < a.pct_of_average ? b : a));
+    const valid = R.seasons.filter((s) => s.pct_of_average != null);
+    const season = R.seasons.at(-1), lastFull = valid.filter((s) => s.complete).at(-1);
+    const dry = valid.filter((s) => s.complete).reduce((a, b) => (b.pct_of_average < a.pct_of_average ? b : a), valid[0]);
     document.getElementById("kpis").innerHTML = [
       kpi({ label: "Deaths in political violence, 12 months", value: int(f12),
         foot: `${month(C.months.at(-12))}–${month(C.months.at(-1))}`, delta: d12, tone: "up-bad",
@@ -70,8 +72,8 @@ export default {
         foot: `${N.years.at(-1)} plan; ${short(N.people_in_need[0])} in ${N.years[0]}` }),
       kpi({ label: "Aid appeal funded", value: `${share.toFixed(0)}%`,
         foot: `${F.years[fi]} so far: ${usd(F.funding_usd[fi])} of ${usd(F.requirements_usd[fi])}` }),
-      kpi({ label: "Rainfall this season", value: `${season.pct_of_average.toFixed(0)}%`, unit: " of average",
-        foot: `${season.season} to ${month(R.latest_dekad)}; ${lastFull.season}: ${lastFull.pct_of_average.toFixed(0)}%` }),
+      kpi({ label: "Rainfall this season", value: `${fixed(season.pct_of_average, 0)}%`, unit: " of average",
+        foot: `${season.season} to ${month(R.latest_dekad)}; ${lastFull ? `${lastFull.season}: ${fixed(lastFull.pct_of_average, 0)}%` : ""}` }),
     ].join("");
 
     /* 1 — fatalities per month */
@@ -160,9 +162,9 @@ export default {
     renderCard("rain-seasons", {
       title: "Rainfall by season",
       subtitle: "% of the long-term average, October–September",
-      note: `Faded: ${S.at(-1).season}, season to date. Driest recent season: ${dry.season}.`,
+      note: `Faded: ${S.at(-1).season}, season to date.${dry ? ` Driest recent season: ${dry.season}.` : ""}`,
       traces: [bars(S.map((v) => v.season), S.map((v) => v.pct_of_average), { color: t.s1,
-        opacity: S.map((v) => (v.complete ? 1 : 0.4)), text: S.map((v) => `${v.pct_of_average.toFixed(0)}%`),
+        opacity: S.map((v) => (v.complete ? 1 : 0.4)), text: S.map((v) => `${fixed(v.pct_of_average, 0)}%`),
         hover: "%{x}: %{y:.0f}% of average<extra></extra>" })],
       layout: layout({ height: 280, hovermode: "closest", xaxis: { type: "category" }, yaxis: { ticksuffix: "%", rangemode: "tozero" },
         shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 100, y1: 100, line: { color: t.ink3, width: 1, dash: "dot" } }],

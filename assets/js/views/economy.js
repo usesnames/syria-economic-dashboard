@@ -18,6 +18,7 @@ export default {
 
   async mount(root) {
     [W, P] = await Promise.all([loadJSON("worldbank.json"), loadJSON("psc.json")]);
+    if (!root.isConnected) return; // the user switched view while data loaded
     const latestPsc = last(P.gdp_real.series)[0];
     root.innerHTML = `
       ${viewHeader({

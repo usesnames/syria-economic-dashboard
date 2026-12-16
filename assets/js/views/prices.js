@@ -34,6 +34,7 @@ export default {
 
   async mount(root) {
     [D, P] = await Promise.all([loadJSON("scpr.json"), loadJSON("psc.json")]);
+    if (!root.isConnected) return; // the user switched view while data loaded
     root.innerHTML = `
       ${viewHeader({
         title: "Consumer prices",

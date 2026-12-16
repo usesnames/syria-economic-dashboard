@@ -108,13 +108,15 @@ def real_gdp() -> dict:
 def gdp_by_sector(pattern: str, unit: str) -> dict:
     rows = _read(_find(pattern))
     years = _year_columns(rows)
-    out = {}
+    out, total = {}, None
     for r in rows:
         code = str(r[0] or "").replace(" ", "").upper()
         if code in SECTORS:
             out[SECTORS[code]] = {y: _num(r[j]) for j, y in years.items() if _num(r[j]) is not None}
         if code == "TOTAL":
             total = {y: _num(r[j]) for j, y in years.items() if _num(r[j]) is not None}
+    if total is None:
+        raise ValueError(f"{pattern}: no TOTAL row found")
     for y, t in total.items():  # the sections must add up to the published total
         s = sum(v.get(y, 0) for v in out.values())
         if abs(s - t) > 0.01 * t:

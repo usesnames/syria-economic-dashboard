@@ -16,7 +16,8 @@ export function loadJSON(name) {
 
 /** Months between an ISO date and today. */
 export function monthsSince(iso) {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  // a bare year ("2024") means data through December of that year
+  const d = new Date(`${/^\d{4}$/.test(iso) ? `${iso}-12-01` : iso.slice(0, 10)}T00:00:00Z`);
   const now = new Date();
   return (now.getUTCFullYear() - d.getUTCFullYear()) * 12 + now.getUTCMonth() - d.getUTCMonth();
 }

@@ -301,11 +301,14 @@ class Bulletin:
             words = self._pdf.pages[page_idx].extract_words(x_tolerance=1, y_tolerance=1)
         except Exception:  # noqa: BLE001
             return {}
+        def value(w) -> int | None:
+            t = w["text"].strip().replace(",", "")
+            return int(t) if t.isdigit() and 600 <= int(t) <= 99_999 else None  # national CPI, 2021 = 100
+
         labels = sorted(
-            (float(w["x0"]), int(w["text"].strip()))
+            (float(w["x0"]), v)
             for w in words
-            if 85 <= float(w["x0"]) <= 300 and 420 <= float(w["top"]) <= 560
-            and w["text"].strip().isdigit() and len(w["text"].strip()) == 3 and 600 <= int(w["text"].strip()) <= 999
+            if 85 <= float(w["x0"]) <= 300 and 420 <= float(w["top"]) <= 560 and (v := value(w)) is not None
         )
         if len(labels) != 13:
             return {}

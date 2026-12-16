@@ -37,6 +37,7 @@ export default {
 
   async mount(root) {
     D = await loadJSON("scpr.json");
+    if (!root.isConnected) return; // the user switched view while data loaded
     CPI = Object.fromEntries(D.records.map((r) => [r.date, r["All commodities"]?.SYRIA ?? null]));
     state.cat ??= D.wage_categories.includes("Public: University Grad") ? "Public: University Grad" : D.wage_categories[0];
     const areas = ORDER.filter((a) => D.control_areas.includes(a) || a === WHOLE);
@@ -114,9 +115,29 @@ export default {
       table: { columns: ["Month", ...lines.map((l) => l.name)], rows: x.map((d, i) => [d.slice(0, 7), ...lines.map((l) => l.y[i])]) },
     });
 
+    /* 3 — occupations compared, latest month */
+    const latestRec = D.wage_records.at(-1);
+    const occ = D.wage_categories
+      .map((c) => ({ c, v: latestRec[c]?.[area] ?? null }))
+      .filter((d) => d.v != null)
+      .sort((a, b) => a.v - b.v);
+    renderCard("wage-occupations", {
+      title: "Wages by occupation",
+      subtitle: `${areaLabel(area)} · ${month(latestRec.date)} · old SYP per month`,
+      note: `Highlighted: ${cat}.`,
+      traces: [bars(occ.map((d) => d.c), occ.map((d) => d.v), {
+        horizontal: true, color: occ.map((d) => (d.c === cat ? color(area) : t.muted)),
+        text: occ.map((d) => short(d.v)), hover: "%{y}: %{x:,.0f} SYP<extra></extra>",
+      })],
+      layout: layout({ height: 300, hovermode: "closest", bargap: 0.3,
+        xaxis: { tickformat: "~s", showgrid: true, gridcolor: t.grid, showline: false, ticks: "" },
+        yaxis: { showgrid: false, rangemode: "normal", tickfont: { color: t.ink } }, margin: { r: 48 } }),
+      table: { columns: ["Occupation", "Monthly wage (SYP)"], rows: occ.slice().reverse().map((d) => [d.c, d.v]) },
+    });
     /* 2 — wage vs prices, indexed to first common month = 100 */
     const pts = wageSeries(cat, area).filter((p) => p.v != null && CPI[p.date] != null);
     const base = pts[0];
+    if (!base) return; // no month with both a wage and a CPI value
     const wIdx = pts.map((p) => (p.v / base.v) * 100);
     const pIdx = pts.map((p) => (CPI[p.date] / CPI[base.date]) * 100);
     const px = pts.map((p) => p.date);
@@ -138,26 +159,6 @@ export default {
           shapes: brk.shapes ?? [], annotations: [...endLabels(pair, 260), ...(brk.annotations ?? [])] });
       })(),
       table: { columns: ["Month", "Wage index", "Price index"], rows: pts.map((p, i) => [p.date.slice(0, 7), +wIdx[i].toFixed(1), +pIdx[i].toFixed(1)]) },
-    });
-
-    /* 3 — occupations compared, latest month */
-    const latestRec = D.wage_records.at(-1);
-    const occ = D.wage_categories
-      .map((c) => ({ c, v: latestRec[c]?.[area] ?? null }))
-      .filter((d) => d.v != null)
-      .sort((a, b) => a.v - b.v);
-    renderCard("wage-occupations", {
-      title: "Wages by occupation",
-      subtitle: `${areaLabel(area)} · ${month(latestRec.date)} · old SYP per month`,
-      note: `Highlighted: ${cat}.`,
-      traces: [bars(occ.map((d) => d.c), occ.map((d) => d.v), {
-        horizontal: true, color: occ.map((d) => (d.c === cat ? color(area) : t.muted)),
-        text: occ.map((d) => short(d.v)), hover: "%{y}: %{x:,.0f} SYP<extra></extra>",
-      })],
-      layout: layout({ height: 300, hovermode: "closest", bargap: 0.3,
-        xaxis: { tickformat: "~s", showgrid: true, gridcolor: t.grid, showline: false, ticks: "" },
-        yaxis: { showgrid: false, rangemode: "normal", tickfont: { color: t.ink } }, margin: { r: 48 } }),
-      table: { columns: ["Occupation", "Monthly wage (SYP)"], rows: occ.slice().reverse().map((d) => [d.c, d.v]) },
     });
   },
 };
